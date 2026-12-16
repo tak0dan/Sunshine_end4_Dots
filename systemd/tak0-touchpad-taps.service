@@ -1,11 +1,15 @@
 [Unit]
-Description=One-finger tap-to-click for Hyprland (libinput tap workaround)
-Documentation=https://github.com/tak0dan/QoL-Script-For-Hyprland-By-Tak00
+Description=Touchpad taps for Hyprland (tap, bottom-right tap = right click, tap-and-drag)
+Documentation=https://github.com/tak0dan/Sunshine_end4_Dots
 After=hyprland-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
 ExecStart=%h/.config/hypr/scripts/Tak0-Touchpad-Taps.py
+# runs after every stop, crash or failed start: native tapping takes over (not on a libinput that aborts)
+ExecStopPost=%h/.config/hypr/scripts/Tak0-Touchpad-Taps.py --fallback
 Restart=always
 RestartSec=2
 

@@ -13,7 +13,6 @@ echo "post_hook = 'setsid -f x/wallpaper-theme.py >log'" > "$HOME/.config/matuge
 echo '-- mine' > "$HOME/.config/hypr/custom/keybinds.lua"
 C=$HOME/.config/hypr/custom
 fail() { echo "FAIL: $*"; exit 1; }
-mkdir "$T/bin"; printf '#!/bin/sh\necho libinput 1.34.0-1\n' > "$T/bin/pacman"; chmod +x "$T/bin/pacman"; export PATH="$T/bin:$PATH"
 run() { printf '%s\n' "$@" | bash "$here/scripts/configure.sh" >/dev/null 2>&1; }
 
 cp -a "$HOME/.config" "$T/before"

@@ -142,19 +142,8 @@ theming() {
     [[ $pick != *" 2 "* ]] || need spicetify spicetify-cli || true
 }
 
-taps() {   # native libinput tapping is the default; the daemon is only for a libinput that aborts Hyprland on multi-finger taps
-    local v; v=$(pacman -Q libinput 2>/dev/null | awk '{print $2}')
-    [[ $v == 1.33.0-* ]] || return 0
-    echo "libinput $v can crash Hyprland on multi-finger taps."
-    ask "Use the fallback tap daemon instead of native tapping (no double-tap drag)? [y/N/keep]" keep
-    case $REPLY in
-        [yY]*) block "$custom/general.lua" taps 'hl.config({ input = { touchpad = { tap_to_click = false, tap_and_drag = false } } })' ;;
-        [nN]*) block "$custom/general.lua" taps ;;
-    esac
-}
 
 languages
-taps
 keybinds
 autorotate
 logo

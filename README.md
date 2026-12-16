@@ -2,7 +2,7 @@
 
 [end-4's illogical-impulse Hyprland dots](https://github.com/end-4/dots-hyprland), with Sunshine's
 changes on top: reworked keybinds, no focus stealing by notifications, per-window keyboard layouts
-that learn your habits, native touchpad taps with a fallback for a crashing libinput, wallpaper-driven themes
+that learn your habits, touchpad taps with an automatic fallback, wallpaper-driven themes
 for btop, Spotify and icons, transparent terminals, a fastfetch greeting with your own important
 dates, and `cpmatrix`.
 
@@ -31,7 +31,7 @@ What it does, in order:
 4. copies what end-4's installer does not copy: `~/.config/hypr/scripts/` and `cpmatrix`
 5. installs the extra packages from [`packages.txt`](packages.txt) (asks about the optional ones)
 6. asks about your choices ([`scripts/configure.sh`](scripts/configure.sh), Enter keeps what you have, re-run it any time):
-   keyboard layouts; the touchpad fallback (only on an affected libinput); terminal and close keys (sun preset `Super+Q` / `Super+C`, end4 preset `Super+Enter` / `Super+Q`);
+   keyboard layouts; terminal and close keys (sun preset `Super+Q` / `Super+C`, end4 preset `Super+Enter` / `Super+Q`);
    on Lenovo machines autorotation (off unless you say yes); fastfetch logo; the Sunshine wallpapers; which apps
    take their colours from the wallpaper (btop, Spotify, icons)
 7. asks for the important dates fastfetch should count (see below)
@@ -99,9 +99,9 @@ On such layouts use the numpad, which is still bound.
   (`Tak0-Per-Window-Switch.py`). `layout_tracker.py` also learns which layout you use in each app:
   `python3 ~/.config/hypr/hyprland/scripts/layout_tracker.py stats`. Both run as user services and
   reattach after a Hyprland restart instead of watching dead sockets.
-- **Touchpad:** libinput's own tap-to-click and double-tap-and-hold drag; right click is a two-finger tap or a
-  physical press in the bottom-right corner. libinput 1.33.0 can abort Hyprland on multi-finger taps: on that version
-  `scripts/configure.sh` offers the fallback daemon (`tak0-touchpad-taps`: one-finger tap, bottom-right tap = right click).
+- **Touchpad:** one-finger tap = left click, bottom-right tap = right click, tap then hold = drag
+  (`tak0-touchpad-taps`). If that service stops, libinput's native tapping takes over automatically, except on
+  libinput 1.33.0, which has aborted Hyprland: there a notification is shown and pressing the pad still clicks.
 - **The bar's layout indicator** follows a switch at once and always shows the layout of the
   keyboard you type on. end-4's version took the last event from any device, virtual ones
   included, looked each name up with a separate process (dropping quick successive switches),

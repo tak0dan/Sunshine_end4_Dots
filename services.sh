@@ -58,13 +58,7 @@ ensure_repo_user_service() {
 # 1. keyboard layout services (this setup)
 ensure_repo_user_service tak0-per-window-switch.service "$config/hypr/scripts/Tak0-Per-Window-Switch.py"
 ensure_repo_user_service hypr-layout-tracker.service "$config/hypr/hyprland/scripts/layout_tracker.py"
-# the tap daemon is a fallback (scripts/configure.sh): next to native tapping it would double every tap
-if grep -qs 'sunshine-dots: taps' "$config/hypr/custom/general.lua"; then
-    ensure_repo_user_service tak0-touchpad-taps.service "$config/hypr/scripts/Tak0-Touchpad-Taps.py"
-elif systemctl --user is-enabled -q tak0-touchpad-taps.service 2>/dev/null; then
-    if $check; then fail "tak0-touchpad-taps.service is enabled next to native tapping"
-    else systemctl --user disable --now tak0-touchpad-taps.service &>/dev/null && fix "tak0-touchpad-taps.service disabled (native tapping is on)"; fi
-fi
+ensure_repo_user_service tak0-touchpad-taps.service "$config/hypr/scripts/Tak0-Touchpad-Taps.py"
 
 # 2. ydotool (end-4: virtual keyboard for the on-screen keyboard and widgets)
 if user_unit_exists ydotool.service; then

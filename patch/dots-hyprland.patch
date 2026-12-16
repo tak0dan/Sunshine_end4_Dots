@@ -710,7 +710,7 @@ index 23f76682..b91f3922 100644
      hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
      hl.exec_cmd("hypridle")
 diff --git a/dots/.config/hypr/hyprland/general.lua b/dots/.config/hypr/hyprland/general.lua
-index b6764a8b..4acaa98a 100644
+index b6764a8b..4befe5b6 100644
 --- a/dots/.config/hypr/hyprland/general.lua
 +++ b/dots/.config/hypr/hyprland/general.lua
 @@ -95,7 +95,7 @@ hl.config({
@@ -740,12 +740,12 @@ index b6764a8b..4acaa98a 100644
              natural_scroll = true,
 -            disable_while_typing = true,
 -            clickfinger_behavior = true,
-+            -- Native tapping. libinput 1.33.0 has been seen aborting Hyprland in
-+            -- its tap state machine; fallback if it bites: set both tap_* to
-+            -- false and enable the tak0-touchpad-taps user service.
++            -- Taps are handled by scripts/Tak0-Touchpad-Taps.py (service tak0-touchpad-taps): tap = left click,
++            -- bottom-right tap = right click, tap then hold = drag. Native tapping is its automatic fallback: the
++            -- service leaves this flag file behind when it stops.
 +            disable_while_typing = false,
-+            tap_to_click = true,
-+            tap_and_drag = true,
++            tap_to_click = is_file_exists((os.getenv("XDG_RUNTIME_DIR") or "") .. "/tak0-taps-fallback"),
++            tap_and_drag = is_file_exists((os.getenv("XDG_RUNTIME_DIR") or "") .. "/tak0-taps-fallback"),
 +            clickfinger_behavior = false,
              scroll_factor = 0.7
          }
@@ -2678,18 +2678,21 @@ index 00000000..df37270a
 +esac
 diff --git a/dots/.config/hypr/scripts/Tak0-Touchpad-Taps.py b/dots/.config/hypr/scripts/Tak0-Touchpad-Taps.py
 new file mode 100755
-index 00000000..470a4a25
+index 00000000..595d07cd
 --- /dev/null
 +++ b/dots/.config/hypr/scripts/Tak0-Touchpad-Taps.py
-@@ -0,0 +1,205 @@
+@@ -0,0 +1,401 @@
 +#!/usr/bin/env python3
 +"""One-finger tap-to-click for the laptop touchpad.
 +
-+libinput 1.33 aborts Hyprland inside its tap state machine on multi-finger
-+gestures, so Hyprland's own tap_to_click is disabled.  This daemon watches the
-+raw touchpad events and sends the clicks with ydotool instead.
++This daemon is the tap handler: libinput has no bottom-right tap area, and libinput 1.33.0 has aborted Hyprland in its
++own tap state machine. It watches the raw touchpad events and sends the clicks with ydotool.
++
++Fallback: whenever the service stops or fails, --fallback switches libinput's native tapping on (not on an affected libinput).
 +
 +    one-finger tap anywhere            -> left click
++    tap, then touch again and move/hold -> drag until lift
++    tap, tap                           -> double click
 +    one-finger tap in bottom-right     -> right click
 +    physical bottom-right click        -> right click (libinput click areas)
 +
@@ -2702,6 +2705,7 @@ index 00000000..470a4a25
 +import math
 +import os
 +import select
++import signal
 +import struct
 +import subprocess
 +import sys
@@ -2727,26 +2731,75 @@ index 00000000..470a4a25
 +RIGHT_X_FROM = 0.72            # right 28% of the touchpad
 +RIGHT_Y_FROM = 0.55            # bottom 45% of the touchpad
 +CLICK_DEBOUNCE = 0.12
++DRAG_WINDOW = 0.20             # left button stays down this long after a tap
++
++# Main touchpad tapping switch
++TAP_TO_CLICK = True
 +
 +TOUCHPAD_HINTS = (
 +    "touchpad", "trackpad", "clickpad", "synaptics", "elan", "alps", "bcm5974",
 +)
 +
 +
++# exists while native tapping stands in for this daemon; hyprland/general.lua reads it on every reload
++FLAG = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "tak0-taps-fallback"
++CRASHING_LIBINPUT = ("1.33.0-",)
++
++
++def run(*cmd):
++    try:
++        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
++    except (OSError, subprocess.SubprocessError):
++        return ""
++
++
++def native(on):
++    value = "true" if on else "false"
++    run("hyprctl", "-i", "0", "eval",
++        f"hl.config({{ input = {{ touchpad = {{ tap_to_click = {value}, tap_and_drag = {value} }} }} }})")
++
++
++def instances():
++    """The running Hyprland instances: a new one (restart after a crash, safe mode) starts with native tapping on."""
++    try:
++        return set(os.listdir(FLAG.parent / "hypr"))
++    except OSError:
++        return set()
++
++
++def fallback():
++    """The daemon is gone: native tapping takes over, unless this libinput can take the session down with it."""
++    version = (run("pacman", "-Q", "libinput").split() + ["", ""])[1]
++    if version.startswith(CRASHING_LIBINPUT):
++        run("notify-send", "Tap-to-click is off", f"The tap service stopped; libinput {version} is not safe for native tapping. "
++            "Pressing the touchpad still clicks. See: systemctl --user status tak0-touchpad-taps")
++        return
++    FLAG.touch()
++    native(True)
++
++
 +def find_touchpad():
 +    """Return (/dev/input/eventN, name) for the built-in touchpad."""
 +    named = []
++
 +    for name_file in Path("/sys/class/input").glob("event*/device/name"):
 +        try:
 +            name = name_file.read_text().strip()
 +        except OSError:
 +            continue
++
 +        low = name.lower()
++
 +        if any(hint in low for hint in TOUCHPAD_HINTS):
-+            priority = 0 if ("touchpad" in low or "trackpad" in low or "clickpad" in low) else 1
++            priority = (
++                0 if ("touchpad" in low or "trackpad" in low or "clickpad" in low)
++                else 1
++            )
 +            named.append((priority, name_file.parent.parent.name, name))
++
 +    if not named:
 +        return None, None
++
 +    _, event, name = sorted(named)[0]
 +    return f"/dev/input/{event}", name
 +
@@ -2757,136 +2810,279 @@ index 00000000..470a4a25
 +        buf = fcntl.ioctl(fd, EVIOCGABS(axis), b"\0" * 24)
 +    except OSError:
 +        return None
++
 +    _value, minimum, maximum, _fuzz, _flat, _res = struct.unpack("6i", buf)
++
 +    return (minimum, maximum) if maximum > minimum else None
 +
 +
-+def send_click(button):
-+    """button: 0 = left, 1 = right, 2 = middle (ydotool button index)."""
++def send_click(button, action=0xC0):
++    """button: 0 = left, 1 = right. action: 0x40 down, 0x80 up, 0xC0 click."""
 +    try:
 +        subprocess.run(
-+            ["ydotool", "click", f"0xC{button:x}"],
-+            check=False,
++            ["ydotool", "click", f"0x{action | button:02X}"],
++            check=True,
 +            stdout=subprocess.DEVNULL,
 +            stderr=subprocess.PIPE,
 +            timeout=5,
 +        )
 +    except (OSError, subprocess.SubprocessError) as exc:
-+        print(f"Tak0-Touchpad-Taps: ydotool click failed: {exc}", file=sys.stderr, flush=True)
++        # clicks cannot be sent: stop, so the service's fallback takes over
++        sys.exit(f"Tak0-Touchpad-Taps: ydotool click failed: {exc}")
 +
 +
 +def watch(path, name):
 +    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-+    xr = abs_range(fd, ABS_MT_POSITION_X) or abs_range(fd, ABS_X) or (0, 1940)
-+    yr = abs_range(fd, ABS_MT_POSITION_Y) or abs_range(fd, ABS_Y) or (0, 1297)
-+    xmin, xmax = xr
-+    ymin, ymax = yr
-+    xspan, yspan = max(1, xmax - xmin), max(1, ymax - ymin)
-+    move_limit = max(12, int(max(xspan, yspan) * MOVE_TOLERANCE))
 +
-+    print(f"Tak0-Touchpad-Taps: watching {name} ({path}), X {xmin}-{xmax}, Y {ymin}-{ymax}", flush=True)
-+
-+    slots = {}
-+    current_slot = 0
-+    last_x = (xmin + xmax) // 2
-+    last_y = (ymin + ymax) // 2
-+    seen_mt = False
-+    buf = b""
-+    last_click = 0.0
-+
-+    def maybe_tap(info):
-+        nonlocal last_click
-+        if not info or slots:
-+            return
-+        elapsed = time.monotonic() - info["t"]
-+        moved = math.hypot(info["x"] - info["sx"], info["y"] - info["sy"])
-+        if not (0.015 <= elapsed <= TAP_MAX_SECONDS and moved <= move_limit):
-+            return
-+        now = time.monotonic()
-+        if now - last_click < CLICK_DEBOUNCE:
-+            return
-+        in_right = (
-+            info["sx"] >= xmin + xspan * RIGHT_X_FROM
-+            and info["sy"] >= ymin + yspan * RIGHT_Y_FROM
++    try:
++        xr = (
++            abs_range(fd, ABS_MT_POSITION_X)
++            or abs_range(fd, ABS_X)
++            or (0, 1940)
 +        )
-+        last_click = now
-+        send_click(1 if in_right else 0)
 +
-+    while True:
-+        readable, _, _ = select.select([fd], [], [], 2.0)
-+        if not readable:
-+            if not os.path.exists(path):
++        yr = (
++            abs_range(fd, ABS_MT_POSITION_Y)
++            or abs_range(fd, ABS_Y)
++            or (0, 1297)
++        )
++
++        xmin, xmax = xr
++        ymin, ymax = yr
++
++        xspan = max(1, xmax - xmin)
++        yspan = max(1, ymax - ymin)
++
++        move_limit = max(
++            12,
++            int(max(xspan, yspan) * MOVE_TOLERANCE),
++        )
++
++        print(
++            f"Tak0-Touchpad-Taps: watching {name} ({path}), "
++            f"X {xmin}-{xmax}, Y {ymin}-{ymax}, "
++            f"tap-to-click={'enabled' if TAP_TO_CLICK else 'disabled'}",
++            flush=True,
++        )
++
++        FLAG.unlink(missing_ok=True)   # only now that the touchpad is readable
++        native(False)
++        seen = instances()
++
++        slots = {}
++        current_slot = 0
++        last_x = None
++        last_y = None
++        seen_mt = False
++        buf = b""
++        last_click = 0.0
++
++        release_at = None      # tap: button down, waiting for a second touch
++        dragging = False       # second touch landed, button held until lift
++        multi = False          # more than one finger seen in this gesture
++
++        def release():
++            nonlocal release_at, dragging
++            if release_at is not None or dragging:
++                release_at, dragging = None, False
++                send_click(0, 0x80)
++
++        def touch():
++            nonlocal release_at, dragging, multi
++            if slots:
++                multi = True
++                release()
++            else:
++                multi = False
++                if release_at is not None:
++                    release_at, dragging = None, True
++
++        def maybe_tap(info):
++            nonlocal last_click, release_at
++
++            if not TAP_TO_CLICK:
++                return
++
++            if not info or slots:
++                return
++
++            was_drag = dragging
++            release()
++
++            if multi:
++                return
++
++            if any(
++                info[key] is None
++                for key in ("sx", "sy", "x", "y")
++            ):
++                return
++
++            elapsed = time.monotonic() - info["t"]
++
++            moved = math.hypot(
++                info["x"] - info["sx"],
++                info["y"] - info["sy"],
++            )
++
++            if not (
++                0.015 <= elapsed <= TAP_MAX_SECONDS
++                and moved <= move_limit
++            ):
++                return
++
++            now = time.monotonic()
++
++            if not was_drag and now - last_click < CLICK_DEBOUNCE:
++                return
++
++            in_right = (
++                info["sx"] >= xmin + xspan * RIGHT_X_FROM
++                and info["sy"] >= ymin + yspan * RIGHT_Y_FROM
++            )
++
++            last_click = now
++            if in_right:
++                send_click(1)
++            elif was_drag:
++                send_click(0)          # second tap: completes a double click
++            else:
++                send_click(0, 0x40)
++                release_at = now + DRAG_WINDOW
++
++        while True:
++            wait = 2.0 if release_at is None else max(0.0, release_at - time.monotonic())
++            readable, _, _ = select.select([fd], [], [], wait)
++
++            if instances() != seen:
++                seen = instances()
++                time.sleep(2)          # let the new instance finish reading its config
++                native(False)
++
++            if release_at is not None and time.monotonic() >= release_at and not readable:
++                release()
++                continue
++
++            if not readable:
++                if not os.path.exists(path):
++                    break
++                continue
++
++            try:
++                chunk = os.read(fd, EVENT.size * 128)
++
++            except BlockingIOError:
++                continue
++
++            except OSError as exc:
++                if exc.errno == errno.ENODEV:
++                    break
++                raise
++
++            if not chunk:
 +                break
-+            continue
-+        try:
-+            chunk = os.read(fd, EVENT.size * 128)
-+        except BlockingIOError:
-+            continue
-+        except OSError as exc:
-+            if exc.errno == errno.ENODEV:
-+                break
-+            raise
-+        if not chunk:
-+            break
 +
-+        buf += chunk
-+        while len(buf) >= EVENT.size:
-+            _sec, _usec, etype, code, value = EVENT.unpack_from(buf)
-+            buf = buf[EVENT.size:]
++            buf += chunk
 +
-+            if etype == EV_ABS:
-+                if code == ABS_MT_SLOT:
-+                    current_slot = value
-+                    seen_mt = True
-+                    continue
-+                if code in (ABS_MT_POSITION_X, ABS_X):
-+                    last_x = value
-+                    if current_slot in slots:
-+                        slots[current_slot]["x"] = value
-+                elif code in (ABS_MT_POSITION_Y, ABS_Y):
-+                    last_y = value
-+                    if current_slot in slots:
-+                        slots[current_slot]["y"] = value
-+                elif code == ABS_MT_TRACKING_ID:
-+                    seen_mt = True
-+                    if value >= 0:
-+                        slots[current_slot] = {
-+                            "sx": last_x, "sy": last_y,
-+                            "x": last_x, "y": last_y,
++            while len(buf) >= EVENT.size:
++                _sec, _usec, etype, code, value = EVENT.unpack_from(buf)
++                buf = buf[EVENT.size:]
++
++                if etype == EV_ABS:
++
++                    if code == ABS_MT_SLOT:
++                        current_slot = value
++                        seen_mt = True
++                        continue
++
++                    if code in (ABS_MT_POSITION_X, ABS_X):
++                        last_x = value
++
++                        if current_slot in slots:
++                            if slots[current_slot]["sx"] is None:
++                                slots[current_slot]["sx"] = value
++
++                            slots[current_slot]["x"] = value
++
++                    elif code in (ABS_MT_POSITION_Y, ABS_Y):
++                        last_y = value
++
++                        if current_slot in slots:
++                            if slots[current_slot]["sy"] is None:
++                                slots[current_slot]["sy"] = value
++
++                            slots[current_slot]["y"] = value
++
++                    elif code == ABS_MT_TRACKING_ID:
++                        seen_mt = True
++
++                        if value >= 0:
++                            touch()
++                            slots[current_slot] = {
++                                "sx": None,
++                                "sy": None,
++                                "x": None,
++                                "y": None,
++                                "t": time.monotonic(),
++                            }
++
++                        else:
++                            info = slots.pop(current_slot, None)
++                            maybe_tap(info)
++
++                elif etype == EV_KEY and code == BTN_TOOL_FINGER and not seen_mt:
++
++                    if value:
++                        touch()
++                        slots[0] = {
++                            "sx": None,
++                            "sy": None,
++                            "x": None,
++                            "y": None,
 +                            "t": time.monotonic(),
 +                        }
-+                    else:
-+                        info = slots.pop(current_slot, None)
-+                        maybe_tap(info)
-+            elif etype == EV_KEY and code == BTN_TOOL_FINGER and not seen_mt:
-+                if value:
-+                    slots[0] = {
-+                        "sx": last_x, "sy": last_y,
-+                        "x": last_x, "y": last_y,
-+                        "t": time.monotonic(),
-+                    }
-+                else:
-+                    maybe_tap(slots.pop(0, None))
 +
-+    os.close(fd)
++                    else:
++                        maybe_tap(slots.pop(0, None))
++
++    finally:
++        release()              # never leave the button stuck down
++        os.close(fd)
 +
 +
 +def main():
++    # turn a service stop into an exception so the finally above releases the button
++    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 +    while True:
 +        path, name = find_touchpad()
++
 +        if not path:
-+            print("Tak0-Touchpad-Taps: waiting for touchpad", file=sys.stderr, flush=True)
++            print(
++                "Tak0-Touchpad-Taps: waiting for touchpad",
++                file=sys.stderr,
++                flush=True,
++            )
 +            time.sleep(3)
 +            continue
++
 +        try:
 +            watch(path, name)
++
++        except PermissionError as exc:
++            sys.exit(f"Tak0-Touchpad-Taps: {exc}")
++
 +        except OSError as exc:
-+            print(f"Tak0-Touchpad-Taps: {exc}; retrying", file=sys.stderr, flush=True)
++            print(
++                f"Tak0-Touchpad-Taps: {exc}; retrying",
++                file=sys.stderr,
++                flush=True,
++            )
++
 +        time.sleep(2)
 +
 +
 +if __name__ == "__main__":
-+    main()
++    fallback() if sys.argv[1:] == ["--fallback"] else main()
 diff --git a/dots/.config/kde-material-you-colors/config.conf b/dots/.config/kde-material-you-colors/config.conf
 index caa1fb8a..4a0965d0 100644
 --- a/dots/.config/kde-material-you-colors/config.conf
