@@ -710,7 +710,7 @@ index 23f76682..b91f3922 100644
      hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
      hl.exec_cmd("hypridle")
 diff --git a/dots/.config/hypr/hyprland/general.lua b/dots/.config/hypr/hyprland/general.lua
-index b6764a8b..e19e7f54 100644
+index b6764a8b..4acaa98a 100644
 --- a/dots/.config/hypr/hyprland/general.lua
 +++ b/dots/.config/hypr/hyprland/general.lua
 @@ -95,7 +95,7 @@ hl.config({
@@ -734,24 +734,23 @@ index b6764a8b..e19e7f54 100644
          numlock_by_default = true,
          repeat_delay = 250,
          repeat_rate = 35,
-@@ -264,8 +267,14 @@ hl.config({
+@@ -264,8 +267,13 @@ hl.config({
  
          touchpad = {
              natural_scroll = true,
 -            disable_while_typing = true,
 -            clickfinger_behavior = true,
-+            -- libinput 1.33 aborts Hyprland in its tap state machine on
-+            -- multi-finger gestures. Tap handling is provided instead by
-+            -- scripts/Tak0-Touchpad-Taps.py: tap = left click,
-+            -- bottom-right tap = right click, no two-finger tap needed.
++            -- Native tapping. libinput 1.33.0 has been seen aborting Hyprland in
++            -- its tap state machine; fallback if it bites: set both tap_* to
++            -- false and enable the tak0-touchpad-taps user service.
 +            disable_while_typing = false,
-+            tap_to_click = false,
-+            tap_and_drag = false,
++            tap_to_click = true,
++            tap_and_drag = true,
 +            clickfinger_behavior = false,
              scroll_factor = 0.7
          }
      },
-@@ -284,12 +293,21 @@ hl.config({
+@@ -284,12 +292,21 @@ hl.config({
          allow_session_lock_restore = true,
          session_lock_xray = true,
          initial_workspace_tracking = false,

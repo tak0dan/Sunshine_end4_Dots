@@ -58,7 +58,13 @@ ensure_repo_user_service() {
 # 1. keyboard layout services (this setup)
 ensure_repo_user_service tak0-per-window-switch.service "$config/hypr/scripts/Tak0-Per-Window-Switch.py"
 ensure_repo_user_service hypr-layout-tracker.service "$config/hypr/hyprland/scripts/layout_tracker.py"
-ensure_repo_user_service tak0-touchpad-taps.service "$config/hypr/scripts/Tak0-Touchpad-Taps.py"
+# the tap daemon is a fallback (scripts/configure.sh): next to native tapping it would double every tap
+if grep -qs 'sunshine-dots: taps' "$config/hypr/custom/general.lua"; then
+    ensure_repo_user_service tak0-touchpad-taps.service "$config/hypr/scripts/Tak0-Touchpad-Taps.py"
+elif systemctl --user is-enabled -q tak0-touchpad-taps.service 2>/dev/null; then
+    if $check; then fail "tak0-touchpad-taps.service is enabled next to native tapping"
+    else systemctl --user disable --now tak0-touchpad-taps.service &>/dev/null && fix "tak0-touchpad-taps.service disabled (native tapping is on)"; fi
+fi
 
 # 2. ydotool (end-4: virtual keyboard for the on-screen keyboard and widgets)
 if user_unit_exists ydotool.service; then
@@ -111,10 +117,16 @@ else
     fail "~/.local/bin is not on PATH: run 'fish_add_path ~/.local/bin' in fish"
 fi
 
+# what scripts/configure.sh turned off is left alone
+hook=$(grep -s 'wallpaper-theme\.py' "$config/matugen/config.toml")
+wanted() { [[ $hook != *--no-$1* ]]; }
+
 # 7. btop's wallpaper theme (normally written on every wallpaper change)
 generator=$config/matugen/templates/wallpaper-theme/wallpaper-theme.py
 source_json=${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/user/generated/wallpaper-theme/source.json
-if [[ -f $config/btop/themes/wallust.theme ]]; then
+if ! wanted btop; then
+    echo "  - btop colours turned off"
+elif [[ -f $config/btop/themes/wallust.theme ]]; then
     pass "btop theme (wallust.theme) exists"
 elif $check; then
     fail "btop theme (wallust.theme) has not been generated yet"
@@ -126,7 +138,9 @@ fi
 
 # 8. Wallpaper icon themes: kde-material-you-colors points KDE/Qt apps at them
 icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons
-if [[ -d $icons/Wallpaper-dark && -d $icons/Wallpaper-light ]]; then
+if ! wanted icons; then
+    echo "  - wallpaper icon themes turned off"
+elif [[ -d $icons/Wallpaper-dark && -d $icons/Wallpaper-light ]]; then
     pass "Wallpaper-dark/-light icon themes exist"
 elif $check; then
     fail "Wallpaper-dark/-light icon themes have not been generated yet"
@@ -151,7 +165,9 @@ else
 fi
 
 # 10. Spotify theming through spicetify (optional)
-if command -v spicetify &>/dev/null; then
+if ! wanted spicetify; then
+    echo "  - Spotify colours turned off"
+elif command -v spicetify &>/dev/null; then
     want=(current_theme Wallpaper color_scheme Wallpaper inject_css 1 inject_theme_js 1
           replace_colors 1 overwrite_assets 1)
     current=$(spicetify config 2>/dev/null)

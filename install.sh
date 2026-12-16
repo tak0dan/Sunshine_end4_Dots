@@ -10,6 +10,7 @@
 #   --skip-packages   don't install the extra packages (packages.txt)
 #   --skip-dates      don't ask for the important dates shown by fastfetch
 #   --skip-services   don't run services.sh at the end
+#   --skip-options    don't ask about layouts, keys, logo, wallpapers, colours (scripts/configure.sh)
 #   -y, --yes         don't ask about optional packages (installs required ones only)
 #   -h, --help        show this help
 # Anything after "--" goes to end-4's "./setup install" (see ./setup install -h).
@@ -30,7 +31,7 @@ bold=$'\e[1m' cyan=$'\e[36m' red=$'\e[31m' rst=$'\e[0m'
 step() { printf '\n%s==> %s%s\n' "$bold$cyan" "$1" "$rst"; }
 die() { printf '%serror:%s %s\n' "$red" "$rst" "$1" >&2; exit 1; }
 
-skip_end4=false skip_packages=false skip_dates=false skip_services=false yes=false
+skip_end4=false skip_packages=false skip_dates=false skip_services=false skip_options=false yes=false
 end4_args=()
 args=("$@")
 while (( $# )); do
@@ -39,6 +40,7 @@ while (( $# )); do
         --skip-packages) skip_packages=true ;;
         --skip-dates) skip_dates=true ;;
         --skip-services) skip_services=true ;;
+        --skip-options) skip_options=true ;;
         -y|--yes) yes=true ;;
         -h|--help) sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" 2>/dev/null ||
                    echo "See https://github.com/tak0dan/Sunshine_end4_Dots"; exit 0 ;;
@@ -96,17 +98,29 @@ for f in custom-info.json from_tak_0; do
     [[ -e $dates_dir/$f ]] && cp -a "$dates_dir/$f" "$keep/"
 done
 
+# A fastfetch setup that is already Sunshine's (logo included) and the colour choice survive end-4's installer
+if grep -qs 'custom-info\.sh' "$dates_dir/config.jsonc"; then
+    for f in config.jsonc logo; do
+        [[ -e $dates_dir/$f ]] && cp -a "$dates_dir/$f" "$keep/"
+    done
+fi
+theme_flags=$(grep -os 'wallpaper-theme\.py\( --no-[a-z]*\)*' "$config/matugen/config.toml" | head -1 || true)
+
 if ! $skip_end4; then
     step "Running end-4's installer (./setup install ${end4_args[*]})"
     (cd "$UPSTREAM_DIR" && ./setup install "${end4_args[@]}")
 fi
 
-for f in custom-info.json from_tak_0; do
+for f in custom-info.json from_tak_0 config.jsonc logo; do
     if [[ -e $keep/$f ]]; then
         rm -rf "${dates_dir:?}/$f"
         cp -a "$keep/$f" "$dates_dir/"
     fi
 done
+
+if [[ -n $theme_flags && -f $config/matugen/config.toml ]]; then
+    sed -i "/wallpaper-theme\.py/{s/ --no-\(btop\|spicetify\|icons\)//g; s/wallpaper-theme\.py/$theme_flags/}" "$config/matugen/config.toml"
+fi
 
 # ---------- 3. files end-4's installer does not copy ----------
 step "Installing Sunshine's extra files"
@@ -153,6 +167,12 @@ if ! $skip_packages; then
         fi
     fi
     (( ${#repo[@]} + ${#aur[@]} )) || echo "Nothing to install"
+fi
+
+# ---------- choices: layouts, keys, autorotation, logo, wallpapers, colours ----------
+if ! $skip_options && ! $yes; then
+    step "Your choices (Enter keeps what you have)"
+    bash "$here/scripts/configure.sh" || echo "Some choices were not applied; re-run $here/scripts/configure.sh any time."
 fi
 
 # ---------- 5. important dates ----------
