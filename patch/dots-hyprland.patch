@@ -639,7 +639,7 @@ index 8211dcdf..519912e1 100644
 +# The alpha option is a color option, so it belongs in the colors-* sections.
 +alpha=0.8
 diff --git a/dots/.config/hypr/hyprland/execs.lua b/dots/.config/hypr/hyprland/execs.lua
-index 23f76682..b91f3922 100644
+index 23f76682..10bea227 100644
 --- a/dots/.config/hypr/hyprland/execs.lua
 +++ b/dots/.config/hypr/hyprland/execs.lua
 @@ -1,4 +1,48 @@
@@ -691,7 +691,7 @@ index 23f76682..b91f3922 100644
  hl.on("hyprland.start", function ()
  
      -- Bar, wallpaper
-@@ -6,6 +50,17 @@ hl.on("hyprland.start", function ()
+@@ -6,6 +50,20 @@ hl.on("hyprland.start", function ()
      hl.exec_cmd("qs -c $qsConfig")
      hl.exec_cmd("$HOME/.config/hypr/custom/scripts/__restore_video_wallpaper.sh")
  
@@ -704,6 +704,9 @@ index 23f76682..b91f3922 100644
 +    end
 +    if web then
 +        hl.exec_cmd(web, { workspace = 2 })
++    end
++    if on_path("Telegram") then   -- silent: login does not jump to its workspace
++        hl.exec_cmd("Telegram", { workspace = "7 silent" })
 +    end
 +
      -- Core components (authentication, lock screen, notification daemon)

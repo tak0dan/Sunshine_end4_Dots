@@ -60,6 +60,9 @@ hl.on("hyprland.start", function ()
     if web then
         hl.exec_cmd(web, { workspace = 2 })
     end
+    if on_path("Telegram") then   -- silent: login does not jump to its workspace
+        hl.exec_cmd("Telegram", { workspace = "7 silent" })
+    end
 
     -- Core components (authentication, lock screen, notification daemon)
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
