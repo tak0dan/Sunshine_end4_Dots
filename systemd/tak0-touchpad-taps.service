@@ -1,0 +1,13 @@
+[Unit]
+Description=One-finger tap-to-click for Hyprland (libinput tap workaround)
+Documentation=https://github.com/tak0dan/QoL-Script-For-Hyprland-By-Tak00
+After=hyprland-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/Tak0-Touchpad-Taps.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

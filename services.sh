@@ -35,23 +35,30 @@ ensure_user_service() {
 
 echo "Services"
 
-# 1. per-window keyboard layout listener (this setup)
-unit=tak0-per-window-switch.service
-dst=$config/systemd/user/$unit
-if [[ ! -f $config/hypr/scripts/Tak0-Per-Window-Switch.py ]]; then
-    fail "$unit: ~/.config/hypr/scripts/Tak0-Per-Window-Switch.py is missing (run install.sh)"
-elif ! cmp -s "$here/systemd/$unit" "$dst"; then
-    if $check; then
-        fail "$unit is not installed (or differs from the repo)"
+# Units shipped by this repo, each paired with the script it runs.
+ensure_repo_user_service() {
+    local unit=$1 script=$2
+    local dst=$config/systemd/user/$unit
+    if [[ ! -f $script ]]; then
+        fail "$unit: $script is missing (run install.sh)"
+    elif ! cmp -s "$here/systemd/$unit" "$dst"; then
+        if $check; then
+            fail "$unit is not installed (or differs from the repo)"
+        else
+            install -Dm644 "$here/systemd/$unit" "$dst"
+            systemctl --user daemon-reload
+            fix "$unit installed"
+            ensure_user_service "$unit"
+        fi
     else
-        install -Dm644 "$here/systemd/$unit" "$dst"
-        systemctl --user daemon-reload
-        fix "$unit installed"
         ensure_user_service "$unit"
     fi
-else
-    ensure_user_service "$unit"
-fi
+}
+
+# 1. keyboard layout services (this setup)
+ensure_repo_user_service tak0-per-window-switch.service "$config/hypr/scripts/Tak0-Per-Window-Switch.py"
+ensure_repo_user_service hypr-layout-tracker.service "$config/hypr/hyprland/scripts/layout_tracker.py"
+ensure_repo_user_service tak0-touchpad-taps.service "$config/hypr/scripts/Tak0-Touchpad-Taps.py"
 
 # 2. ydotool (end-4: virtual keyboard for the on-screen keyboard and widgets)
 if user_unit_exists ydotool.service; then

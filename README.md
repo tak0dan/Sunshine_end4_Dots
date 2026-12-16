@@ -1,9 +1,10 @@
 # Sunshine end-4 Dots
 
 [end-4's illogical-impulse Hyprland dots](https://github.com/end-4/dots-hyprland), with Sunshine's
-changes on top: reworked keybinds, no focus stealing by notifications, per-window keyboard layouts,
-wallpaper-driven themes for btop, Spotify and icons, transparent terminals, a fastfetch greeting
-with your own important dates, and `cpmatrix`.
+changes on top: reworked keybinds, no focus stealing by notifications, per-window keyboard layouts
+that learn your habits, one-finger touchpad taps that avoid a libinput abort, wallpaper-driven themes
+for btop, Spotify and icons, transparent terminals, a fastfetch greeting with your own important
+dates, and `cpmatrix`.
 
 The original project is installed as end-4 ships it, pinned to commit
 [`2f2a376f`](https://github.com/end-4/dots-hyprland/commit/2f2a376fdb2ad738bf55f693dd0b474b64bb0ab8)
@@ -90,7 +91,12 @@ On such layouts use the numpad, which is still bound.
   their lists), or yours from `~/.config/hypr/custom/variables.lua`. They are placed on their
   workspace at startup only; windows opened later go to the current workspace.
 - **Keyboard layouts:** `us`, `es`, `ua`. Each window remembers its own layout
-  (`Tak0-Per-Window-Switch.py`, running as a systemd user service).
+  (`Tak0-Per-Window-Switch.py`). `layout_tracker.py` also learns which layout you use in each app:
+  `python3 ~/.config/hypr/hyprland/scripts/layout_tracker.py stats`. Both run as user services and
+  reattach after a Hyprland restart instead of watching dead sockets.
+- **Touchpad:** tap-to-click without libinput 1.33's crashing tap state machine: one-finger tap is a
+  left click, a bottom-right tap is a right click, and a physical bottom-right press is still a right
+  click. No two-finger tap is needed.
 - **The bar's layout indicator** follows a switch at once and always shows the layout of the
   keyboard you type on. end-4's version took the last event from any device, virtual ones
   included, looked each name up with a separate process (dropping quick successive switches),
@@ -166,6 +172,8 @@ They are stored in `~/.config/fastfetch/custom-info.json`.
 `services.sh` checks, and fixes when needed:
 
 - `tak0-per-window-switch.service` (user): the per-window keyboard layout listener
+- `hypr-layout-tracker.service` (user): the per-app layout usage tracker
+- `tak0-touchpad-taps.service` (user): one-finger tap-to-click / bottom-right tap = right click
 - `ydotool.service` (user) and `bluetooth.service`, which end-4's shell relies on
 - membership of the `video` and `input` groups
 - Python's numpy and pillow (theme generator) and `~/.local/bin` on PATH (cpmatrix)
@@ -207,9 +215,14 @@ checkout and reproduces the live files.
 ## Uninstall
 
 Use end-4's uninstaller: `cd ~/.cache/sunshine_end4_dots-upstream && ./setup uninstall`. Then
-remove the extras: `~/.local/bin/cpmatrix`, `~/.config/hypr/scripts/`, and the user service
-(`systemctl --user disable --now tak0-per-window-switch.service`, then delete
-`~/.config/systemd/user/tak0-per-window-switch.service`).
+remove the extras: `~/.local/bin/cpmatrix`, `~/.config/hypr/scripts/`, and the user services:
+
+```bash
+for u in tak0-per-window-switch.service hypr-layout-tracker.service tak0-touchpad-taps.service; do
+    systemctl --user disable --now "$u"
+    rm -f "$HOME/.config/systemd/user/$u"
+done
+```
 
 ## License
 

@@ -3,6 +3,9 @@ Description=Sunshine Hyprland Dots per-window keyboard layout listener
 StartLimitIntervalSec=0
 
 [Service]
+# The script finds the live Hyprland socket itself; do not pin it to the
+# signature this service happened to inherit at start.
+Environment=HYPRLAND_INSTANCE_SIGNATURE=
 # The script exits when Hyprland's event socket closes (for example on a
 # Hyprland restart), so restart it whenever it stops.
 ExecStart=%h/.config/hypr/scripts/Tak0-Per-Window-Switch.py --listener

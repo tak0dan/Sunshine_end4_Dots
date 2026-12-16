@@ -12,9 +12,11 @@ dots/.config/hypr/hyprland/general.lua
 dots/.config/hypr/hyprland/keybinds.lua
 dots/.config/hypr/hyprland/rules.lua
 dots/.config/hypr/hyprland/variables.lua
+dots/.config/hypr/hyprland/scripts/layout_tracker.py
 dots/.config/hypr/scripts/KeyboardLayout.sh
 dots/.config/hypr/scripts/Tak0-Per-Window-Switch.py
 dots/.config/hypr/scripts/Tak0-Per-Window-Switch.sh
+dots/.config/hypr/scripts/Tak0-Touchpad-Taps.py
 dots/.config/kde-material-you-colors/config.conf
 dots/.config/kitty/kitty.conf
 dots/.config/matugen/config.toml
