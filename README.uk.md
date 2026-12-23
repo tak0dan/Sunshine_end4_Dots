@@ -152,7 +152,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tak0dan/Sunshine_end4_Dots/m
 
 - **Dolphin**: приховані файли показано в панелі тек; вигляд і бічна панель трохи прозорі.
 - **fastfetch**: логотип сонця та лічильники ваших важливих дат.
-- **cpmatrix** у `~/.local/bin`: шестнадцяткові «дощ» у стилі cmatrix із вікнами злому з Cyberpunk 2077 і
+- **cpmatrix** у `~/.local/bin`: шістнадцяткові «дощ» у стилі cmatrix із вікнами злому з Cyberpunk 2077 і
   живими системними віджетами. Запустіть `cpmatrix` (`q` виходить, `cpmatrix -h` — параметри). Потрібен лише Python.
 
 ## Важливі дати
