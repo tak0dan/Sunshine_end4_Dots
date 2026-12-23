@@ -1,3 +1,5 @@
+[English](README.md) | [Українська](README.uk.md) | [Español](README.es.md) | [Français](README.fr.md)
+
 # Sunshine end-4 Dots
 
 [end-4's illogical-impulse Hyprland dots](https://github.com/end-4/dots-hyprland), with Sunshine's
