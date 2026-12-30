@@ -1012,11 +1012,11 @@ index d54d25bd..658c9313 100644
 +-- Both binds are `locked` so they also work on the lock screen.
 +-- The toggle goes through the daemon's control socket (single socat round
 +-- trip); the script is only executed if the daemon is not running.
-+hl.bind("SHIFT + Alt_L", hl.dsp.exec_cmd(
++hl.bind("SHIFT + ALT + code:64", hl.dsp.exec_cmd(
 +        [[printf 'toggle\n' | socat - UNIX-CONNECT:"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/tak0-per-window-switch.sock" 2>/dev/null || exec "$HOME/.config/hypr/scripts/Tak0-Per-Window-Switch.py" toggle]]),
 +    { non_consuming = true, locked = true, description = "Keyboard: Switch layout (per window)" })
 +-- Hold Alt, press Shift: switch the layout for everything
-+hl.bind("ALT + Shift_L", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/KeyboardLayout.sh switch"),
++hl.bind("ALT + SHIFT + code:50", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/KeyboardLayout.sh switch"),
 +    { non_consuming = true, locked = true, description = "Keyboard: Switch layout (global)" })
 +
  --##! Session
